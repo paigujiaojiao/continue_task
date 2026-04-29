@@ -1,0 +1,18 @@
+{
+  "groups": [
+    {
+      "name": "app.dev-user-password-login",
+      "type": "com.example.continuetask.config.DevUserPasswordLoginProperties",
+      "sourceType": "com.example.continuetask.config.DevUserPasswordLoginProperties"
+    }
+  ],
+  "properties": [
+    {
+      "name": "app.dev-user-password-login.enabled",
+      "type": "java.lang.Boolean",
+      "description": "是否开放 {@code POST \/api\/mp\/auth\/dev\/login}。",
+      "sourceType": "com.example.continuetask.config.DevUserPasswordLoginProperties"
+    }
+  ],
+  "hints": []
+}

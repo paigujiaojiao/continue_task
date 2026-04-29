@@ -1,0 +1,68 @@
+server:
+  port: 8080
+
+# 本地静态资源目录（须以 file: 开头，路径以 / 结尾）；Windows 示例见默认值
+app:
+  static-resources:
+    image-location: ${APP_IMAGE_STATIC_DIR:file:E:/project/continue_task/image/}
+  # 小程序用户账密登录（POST /api/mp/auth/dev/login），仅联调用；生产务必关闭
+  dev-user-password-login:
+    enabled: ${DEV_USER_PASSWORD_LOGIN:false}
+  scheduler:
+    # Spring Cron，默认每 5 分钟执行一次打卡任务结束收尾
+    checkin-reset-cron: ${CHECKIN_RESET_CRON:0 */5 * * * *}
+    # 单次调度最多处理多少个已过期未下线任务（每个任务会触发一次较重的 user 表更新）
+    checkin-reset-max-tasks-per-run: ${CHECKIN_RESET_MAX_TASKS:30}
+
+spring:
+  application:
+    name: continue-task
+  datasource:
+    # allowPublicKeyRetrieval：MySQL 8 默认 caching_sha2_password，本地/无 SSL 时需允许取服务端公钥，否则报 Public Key Retrieval is not allowed
+    url: jdbc:mysql://localhost:3306/continue_task?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+    username: continue_task
+    password: H2dtWP3A2sfK2aab
+  jackson:
+    time-zone: UTC
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      id-type: auto
+
+jwt:
+  # HS256 需 ≥32 字节；短密钥会在代码中 SHA-256 派生。生产请用环境变量 JWT_SECRET 配置足够长的随机串
+  secret: ${JWT_SECRET:change_me_change_me_change_me_32bytes_min_ok}
+  issuer: "continue-task"
+  expiration-seconds: 36000
+
+# 微信小程序（用于 POST /api/mp/auth/login：code2Session）
+wx:
+  miniapp:
+    app-id: ${WX_MINIAPP_APP_ID:}
+    app-secret: ${WX_MINIAPP_APP_SECRET:}
+
+oss:
+  # 阿里云 OSS 示例：
+  # endpoint: oss-cn-hangzhou.aliyuncs.com
+  # bucket: your-bucket
+  # cdn-domain: 你的 CDN 域名（如 https://cdn.xxx.com）
+  endpoint: "oss-cn-beijing.aliyuncs.com"
+  bucket: "red-book-xiaochengxu"
+  cdn-domain: "https://red-book-xiaochengxu.oss-cn-beijing.aliyuncs.com"
+  # 切勿把真实密钥提交到 Git。本地/服务器用环境变量注入：
+  #   OSS_ACCESS_KEY_ID、OSS_ACCESS_KEY_SECRET（可选 STS：OSS_SECURITY_TOKEN）
+  access-key-id: ${OSS_ACCESS_KEY_ID:}
+  access-key-secret: ${OSS_ACCESS_KEY_SECRET:}
+  security-token: ${OSS_SECURITY_TOKEN:}
+  # 预签名上传到的对象前缀（用于 policy starts-with 校验）
+  object-prefix: "uploads/"
+  # 预览缩略图宽度
+  thumbnail-width: 200
+
+logging:
+  level:
+    com.example.continuetask: INFO
+

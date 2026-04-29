@@ -1,0 +1,981 @@
+openapi: 3.0.3
+info:
+  title: continue-task API
+  description: |
+    小程序打卡与积分商城后端。统一响应：`{ "code": 0, "message": "OK", "data": ... }`，错误时 `code != 0`。
+    
+    **认证**：除标注「无需登录」外，需在 Header 携带 `Authorization: Bearer <JWT>`。
+    - 小程序用户：`/api/mp/auth/login` 或联调 `/api/mp/auth/dev/login`（需配置 `DEV_USER_PASSWORD_LOGIN=true`），JWT 角色为 USER。
+    - 管理端：`/api/admin/auth/login`，JWT 角色为 ADMIN。
+  version: 0.0.1
+
+servers:
+  - url: http://localhost:8080
+    description: 本地（导入 Apifox 后在环境中改为实际域名）
+  - url: https://api.example.com
+    description: 生产示例
+
+tags:
+  - name: 小程序-认证
+  - name: 小程序-用户
+  - name: 小程序-任务
+  - name: 小程序-打卡
+  - name: 小程序-礼品
+  - name: 小程序-订单
+  - name: 小程序-返图
+  - name: 小程序-排行榜
+  - name: 小程序-OSS
+  - name: 管理端-认证
+  - name: 管理端-OSS
+  - name: 管理端-礼品
+  - name: 管理端-任务
+  - name: 管理端-打卡审核
+  - name: 管理端-订单
+  - name: 管理端-连续奖励
+
+components:
+  securitySchemes:
+    bearerUser:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 小程序用户（ROLE_USER）
+    bearerAdmin:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 管理员（ROLE_ADMIN）
+
+  schemas:
+    ApiResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+          example: 0
+        message:
+          type: string
+          example: OK
+        data:
+          nullable: true
+
+    AuthTokenResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        expiresInSeconds:
+          type: integer
+          format: int64
+        userId:
+          type: integer
+          format: int64
+          nullable: true
+        adminId:
+          type: integer
+          format: int64
+          nullable: true
+
+    MpLoginRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          description: wx.login 返回的 jsCode
+
+    MpPasswordLoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          example: integration
+        password:
+          type: string
+          example: Test@123
+
+    AdminLoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+
+    AdminRegisterRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 2
+          maxLength: 64
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+
+    UserBindRequest:
+      type: object
+      required: [openid]
+      properties:
+        openid:
+          type: string
+        xhsAccount:
+          type: string
+        xhsName:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+
+    CheckinSubmitRequest:
+      type: object
+      required: [taskId]
+      properties:
+        taskId:
+          type: integer
+          format: int64
+        imageUrl:
+          type: string
+          description: OSS 相对路径
+        content:
+          type: string
+
+    GoodsExchangeRequest:
+      type: object
+      required: [goodsId]
+      properties:
+        goodsId:
+          type: integer
+          format: int64
+
+    UpdateAddressRequest:
+      type: object
+      required: [orderId, receiverName, receiverPhone, receiverAddress]
+      properties:
+        orderId:
+          type: integer
+          format: int64
+        receiverName:
+          type: string
+        receiverPhone:
+          type: string
+        receiverAddress:
+          type: string
+
+    ConfirmReceivedRequest:
+      type: object
+      required: [orderId]
+      properties:
+        orderId:
+          type: integer
+          format: int64
+
+    ReturnSubmitRequest:
+      type: object
+      required: [orderId, imageUrl, content]
+      properties:
+        orderId:
+          type: integer
+          format: int64
+        goodsId:
+          type: integer
+          format: int64
+        imageUrl:
+          type: string
+        content:
+          type: string
+
+    ReturnLikeRequest:
+      type: object
+      required: [postId]
+      properties:
+        postId:
+          type: integer
+          format: int64
+        action:
+          type: integer
+          description: 1 点赞，0 取消；不传则 toggle
+
+    SaveGoodsRequest:
+      type: object
+      required: [name, pointsPrice, stock]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: 编辑时传
+        name:
+          type: string
+        image:
+          type: string
+          description: OSS key
+        pointsPrice:
+          type: integer
+        stock:
+          type: integer
+        description:
+          type: string
+
+    SaveTaskRequest:
+      type: object
+      required: [title, endTime, status]
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+        image:
+          type: string
+        content:
+          type: string
+        rules:
+          type: string
+        endTime:
+          type: string
+          description: 支持 ISO 或 `yyyy-MM-dd HH:mm:ss`
+          example: "2026-04-10T12:00:00"
+        status:
+          type: integer
+          description: 0 关闭，1 发布
+        pointsReward:
+          type: integer
+        prizeGoodsIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: 绑定奖品 id 列表；兼容前端字段名 prizeGoodsId
+
+    DrawTaskRequest:
+      type: object
+      properties:
+        winnerUserId:
+          type: integer
+          format: int64
+        goodsId:
+          type: integer
+          format: int64
+
+    AuditCheckinRequest:
+      type: object
+      required: [recordId, status]
+      properties:
+        recordId:
+          type: integer
+          format: int64
+        status:
+          type: integer
+          description: 1 通过，2 驳回
+        rejectReason:
+          type: string
+
+    DeliveryRequest:
+      type: object
+      required: [orderId, trackingNumber]
+      properties:
+        orderId:
+          type: integer
+          format: int64
+        trackingNumber:
+          type: string
+
+    SaveRewardConfigsRequest:
+      type: object
+      required: [configs]
+      properties:
+        configs:
+          type: array
+          items:
+            type: object
+            required: [thresholdDays, rewardPoints]
+            properties:
+              thresholdDays:
+                type: integer
+              rewardPoints:
+                type: integer
+
+    OssPolicyResponse:
+      type: object
+      properties:
+        uploadUrl:
+          type: string
+        key:
+          type: string
+        policy:
+          type: string
+        signature:
+          type: string
+        ossAccessKeyId:
+          type: string
+        securityToken:
+          type: string
+          nullable: true
+        expiresInSeconds:
+          type: integer
+        formData:
+          type: object
+          additionalProperties:
+            type: string
+
+paths:
+  /api/mp/auth/login:
+    post:
+      tags: [小程序-认证]
+      summary: 小程序 code 登录
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MpLoginRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiResponse"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AuthTokenResponse"
+
+  /api/mp/auth/dev/login:
+    post:
+      tags: [小程序-认证]
+      summary: 联调账密登录（需 DEV_USER_PASSWORD_LOGIN=true）
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MpPasswordLoginRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiResponse"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AuthTokenResponse"
+
+  /api/mp/user/me:
+    get:
+      tags: [小程序-用户]
+      summary: 当前用户信息
+      security:
+        - bearerUser: []
+      responses:
+        "200":
+          description: OK
+
+  /api/mp/user/bind:
+    post:
+      tags: [小程序-用户]
+      summary: 绑定用户信息
+      security:
+        - bearerUser: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserBindRequest"
+      responses:
+        "200":
+          description: OK
+
+  /api/mp/tasks:
+    get:
+      tags: [小程序-任务]
+      summary: 进行中打卡任务列表
+      security:
+        - bearerUser: []
+      responses:
+        "200":
+          description: OK
+
+  /api/mp/tasks/{id}:
+    get:
+      tags: [小程序-任务]
+      summary: 任务详情（含我的打卡）
+      security:
+        - bearerUser: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: OK
+
+  /api/mp/checkin/submit:
+    post:
+      tags: [小程序-打卡]
+      summary: 提交打卡
+      security:
+        - bearerUser: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckinSubmitRequest"
+      responses:
+        "200":
+          description: OK
+
+  /api/mp/goods:
+    get:
+      tags: [小程序-礼品]
+      summary: 分页礼品列表（仅上架）
+      security:
+        - bearerUser: []
+      parameters:
+        - name: pageNum
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 10
+        - name: name
+          in: query
+          schema:
+            type: string
+          description: 模糊搜索
+      responses:
+        "200":
+          description: OK
+
+  /api/mp/goods/exchange:
+    post:
+      tags: [小程序-礼品]
+      summary: 积分兑换
+      security:
+        - bearerUser: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoodsExchangeRequest"
+      responses:
+        "200":
+          description: OK
+
+  /api/mp/order/update-address:
+    post:
+      tags: [小程序-订单]
+      summary: 填写收货地址
+      security:
+        - bearerUser: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAddressRequest"
+      responses:
+        "200":
+          description: OK
+
+  /api/mp/order/confirm-received:
+    post:
+      tags: [小程序-订单]
+      summary: 确认收货
+      security:
+        - bearerUser: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmReceivedRequest"
+      responses:
+        "200":
+          description: OK
+
+  /api/mp/return/entry:
+    get:
+      tags: [小程序-返图]
+      summary: 返图入口校验
+      security:
+        - bearerUser: []
+      parameters:
+        - name: orderId
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: OK
+
+  /api/mp/return/submit:
+    post:
+      tags: [小程序-返图]
+      summary: 发布/更新返图
+      security:
+        - bearerUser: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReturnSubmitRequest"
+      responses:
+        "200":
+          description: OK
+
+  /api/mp/return/list:
+    get:
+      tags: [小程序-返图]
+      summary: 返图广场分页
+      security:
+        - bearerUser: []
+      parameters:
+        - name: pageNum
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: OK
+
+  /api/mp/return/like:
+    post:
+      tags: [小程序-返图]
+      summary: 点赞/取消
+      security:
+        - bearerUser: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReturnLikeRequest"
+      responses:
+        "200":
+          description: OK
+
+  /api/mp/rank/continuous:
+    get:
+      tags: [小程序-排行榜]
+      summary: 连续打卡榜
+      security:
+        - bearerUser: []
+      responses:
+        "200":
+          description: OK
+
+  /api/mp/oss/policy:
+    get:
+      tags: [小程序-OSS]
+      summary: 获取 OSS 直传 policy（小程序）
+      security:
+        - bearerUser: []
+      parameters:
+        - name: fileName
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: dir
+          in: query
+          schema:
+            type: string
+          description: 可选子目录前缀
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiResponse"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/OssPolicyResponse"
+
+  /api/admin/oss/policy:
+    get:
+      tags: [管理端-OSS]
+      summary: 获取 OSS 直传 policy（管理端）
+      security:
+        - bearerAdmin: []
+      parameters:
+        - name: fileName
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: dir
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiResponse"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/OssPolicyResponse"
+
+  /api/admin/auth/login:
+    post:
+      tags: [管理端-认证]
+      summary: 管理员登录
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminLoginRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiResponse"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/AuthTokenResponse"
+
+  /api/admin/auth/register:
+    post:
+      tags: [管理端-认证]
+      summary: 注册管理员（首账号可匿名；已有管理员需 ADMIN Token）
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminRegisterRequest"
+      responses:
+        "200":
+          description: OK
+
+  /api/admin/auth/me:
+    get:
+      tags: [管理端-认证]
+      summary: 当前管理员信息
+      security:
+        - bearerAdmin: []
+      responses:
+        "200":
+          description: OK
+
+  /api/admin/goods/list:
+    get:
+      tags: [管理端-礼品]
+      summary: 礼品分页列表
+      security:
+        - bearerAdmin: []
+      parameters:
+        - name: pageNum
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 10
+        - name: name
+          in: query
+          schema:
+            type: string
+        - name: onSale
+          in: query
+          schema:
+            type: integer
+        - name: minPointsPrice
+          in: query
+          schema:
+            type: integer
+        - name: maxPointsPrice
+          in: query
+          schema:
+            type: integer
+        - name: minStock
+          in: query
+          schema:
+            type: integer
+        - name: maxStock
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+
+  /api/admin/goods:
+    post:
+      tags: [管理端-礼品]
+      summary: 新增/编辑礼品
+      security:
+        - bearerAdmin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveGoodsRequest"
+      responses:
+        "200":
+          description: OK
+
+  /api/admin/goods/{id}/offline:
+    post:
+      tags: [管理端-礼品]
+      summary: 下架
+      security:
+        - bearerAdmin: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: OK
+
+  /api/admin/goods/{id}/online:
+    post:
+      tags: [管理端-礼品]
+      summary: 上架
+      security:
+        - bearerAdmin: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: OK
+
+  /api/admin/tasks/list:
+    get:
+      tags: [管理端-任务]
+      summary: 打卡任务分页
+      security:
+        - bearerAdmin: []
+      parameters:
+        - name: pageNum
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 10
+        - name: status
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+
+  /api/admin/tasks:
+    post:
+      tags: [管理端-任务]
+      summary: 新增/编辑打卡任务
+      security:
+        - bearerAdmin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveTaskRequest"
+      responses:
+        "200":
+          description: OK
+
+  /api/admin/tasks/{id}/draw:
+    post:
+      tags: [管理端-任务]
+      summary: 任务结束抽奖
+      security:
+        - bearerAdmin: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DrawTaskRequest"
+      responses:
+        "200":
+          description: OK
+
+  /api/admin/checkin/audit:
+    post:
+      tags: [管理端-打卡审核]
+      summary: 审核打卡记录
+      security:
+        - bearerAdmin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuditCheckinRequest"
+      responses:
+        "200":
+          description: OK
+
+  /api/admin/checkin/list:
+    get:
+      tags: [管理端-打卡审核]
+      summary: 待审核打卡分页
+      security:
+        - bearerAdmin: []
+      parameters:
+        - name: pageNum
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: OK
+
+  /api/admin/orders/list:
+    get:
+      tags: [管理端-订单]
+      summary: 订单分页
+      security:
+        - bearerAdmin: []
+      parameters:
+        - name: pageNum
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 10
+        - name: status
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+
+  /api/admin/orders/delivery:
+    post:
+      tags: [管理端-订单]
+      summary: 发货
+      security:
+        - bearerAdmin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryRequest"
+      responses:
+        "200":
+          description: OK
+
+  /api/admin/reward-config:
+    get:
+      tags: [管理端-连续奖励]
+      summary: 连续打卡奖励配置列表
+      security:
+        - bearerAdmin: []
+      responses:
+        "200":
+          description: OK
+    post:
+      tags: [管理端-连续奖励]
+      summary: 批量保存奖励配置
+      security:
+        - bearerAdmin: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveRewardConfigsRequest"
+      responses:
+        "200":
+          description: OK
+
+  /api/admin/reward-config/{id}:
+    delete:
+      tags: [管理端-连续奖励]
+      summary: 删除一条配置
+      security:
+        - bearerAdmin: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: OK
